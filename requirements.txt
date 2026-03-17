@@ -1,0 +1,34 @@
+# PDF
+PyMuPDF>=1.23.0
+pikepdf>=8.0.0
+pdfplumber>=0.10.0
+
+# OCR
+pytesseract>=0.3.10
+Pillow>=10.0.0
+
+# NLP
+spacy>=3.7.0
+# Run after install: python -m spacy download en_core_web_sm
+
+# Image forensics
+opencv-python>=4.8.0
+scikit-image>=0.22.0
+numpy>=1.24.0
+
+# Crypto / signatures
+cryptography>=41.0.0
+
+# API
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+python-multipart>=0.0.6
+pydantic>=2.0.0
+
+# Testing
+pytest>=7.4.0
+httpx>=0.25.0
+
+# Optional: PyTorch for learned forensics (install separately if needed)
+# torch>=2.0.0
+# torchvision>=0.15.0

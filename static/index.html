@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Certificate Verification</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f8f9fa;
+      --surface: #fff;
+      --border: #dee2e6;
+      --border-strong: #adb5bd;
+      --text: #212529;
+      --text-muted: #495057;
+      --accent: #1a365d;
+      --accent-hover: #2c5282;
+      --success: #0f766e;
+      --warning: #b45309;
+      --error: #b91c1c;
+      --info: #0e7490;
+      --radius: 6px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.06);
+      --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--text);
+      background: var(--bg);
+      margin: 0;
+      min-height: 100vh;
+    }
+
+    .page {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 48px 24px 64px;
+    }
+
+    .header {
+      margin-bottom: 40px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header h1 {
+      font-family: 'Source Serif 4', Georgia, serif;
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin: 0 0 8px;
+      color: var(--accent);
+      letter-spacing: -0.02em;
+    }
+
+    .header p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      max-width: 480px;
+    }
+
+    .upload-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 32px;
+      margin-bottom: 24px;
+    }
+
+    .upload-card.dragover {
+      border-color: var(--accent);
+      background: #f0f4f8;
+    }
+
+    .upload-card label {
+      display: block;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 12px;
+    }
+
+    .file-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .file-row input[type="file"] {
+      font-size: 14px;
+      color: var(--text-muted);
+      padding: 4px 0;
+    }
+
+    .file-name {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .btn {
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 20px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      border: none;
+      transition: background 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .status {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin-top: 16px;
+      display: none;
+    }
+
+    .status.visible { display: block; }
+
+    .status.error { color: var(--error); }
+
+    .results-panel {
+      display: none;
+      margin-top: 32px;
+    }
+
+    .results-panel.visible {
+      display: block;
+    }
+
+    .results-panel h2 {
+      font-family: 'Source Serif 4', Georgia, serif;
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin: 0 0 16px;
+      color: var(--text);
+    }
+
+    .verdict-banner {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      flex-wrap: wrap;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .verdict-banner.genuine { border-left: 4px solid var(--success); }
+    .verdict-banner.review { border-left: 4px solid var(--warning); }
+    .verdict-banner.suspicious { border-left: 4px solid #c2410c; }
+    .verdict-banner.invalid { border-left: 4px solid var(--error); }
+
+    .verdict-label {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .verdict-value {
+      font-family: 'Source Serif 4', Georgia, serif;
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .confidence-value {
+      font-size: 1.125rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .findings-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 32px;
+    }
+
+    .finding {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      border-left: 3px solid var(--border-strong);
+      font-size: 14px;
+    }
+
+    .finding.success { border-left-color: var(--success); }
+    .finding.warning { border-left-color: var(--warning); }
+    .finding.error { border-left-color: var(--error); }
+    .finding.info { border-left-color: var(--info); }
+
+    .finding .message {
+      font-weight: 500;
+      color: var(--text);
+      flex: 1;
+    }
+
+    .finding .detail {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      line-height: 1.45;
+    }
+
+    .section {
+      margin-bottom: 28px;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .meta-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .meta-table th,
+    .meta-table td {
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .meta-table tr:last-child th,
+    .meta-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .meta-table th {
+      font-weight: 500;
+      color: var(--text-muted);
+      width: 42%;
+      background: #f8f9fa;
+    }
+
+    .preview-image {
+      display: block;
+      max-width: 100%;
+      max-height: 260px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: #f8f9fa;
+      object-fit: contain;
+    }
+
+    .extracted-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      font-size: 14px;
+    }
+
+    .extracted-block p {
+      margin: 0 0 12px;
+    }
+
+    .extracted-block p:last-child {
+      margin-bottom: 0;
+    }
+
+    .extracted-block ul {
+      margin: 4px 0 0;
+      padding-left: 20px;
+    }
+
+    .extracted-block li {
+      margin: 2px 0;
+    }
+
+    .raw-text-toggle {
+      margin-top: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .raw-text-toggle input[type="checkbox"] {
+      margin: 0;
+    }
+
+    .raw-text-block {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: #f8f9fa;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 13px;
+      max-height: 260px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      display: none;
+    }
+
+    .raw-actions {
+      margin-top: 10px;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .link-button {
+      appearance: none;
+      border: none;
+      padding: 0;
+      background: transparent;
+      color: var(--accent);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .link-button:hover {
+      text-decoration: underline;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 18px;
+      background: rgba(0, 0, 0, 0.35);
+      z-index: 1000;
+    }
+
+    .modal.visible {
+      display: flex;
+    }
+
+    .modal-card {
+      width: min(980px, 100%);
+      max-height: min(720px, 100%);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .modal-close {
+      border: 1px solid var(--border);
+      background: #f8f9fa;
+      border-radius: var(--radius);
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .modal-close:hover {
+      background: #eef2f6;
+    }
+
+    .modal-body {
+      padding: 14px 16px 16px;
+      overflow: auto;
+    }
+
+    .raw-text-full {
+      margin: 0;
+      padding: 12px 12px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: #f8f9fa;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 13px;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+
+    .confidence {
+      color: var(--text-muted);
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+
+    .footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .footer a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <h1>Certificate Verification</h1>
+      <p>Upload a degree or credential PDF to run verification checks: document metadata, content extraction, image integrity, and signature detection.</p>
+    </header>
+
+    <div class="upload-card" id="zone">
+      <form id="form">
+        <label for="file">Certificate file</label>
+        <div class="file-row">
+          <input type="file" id="file" name="file" accept=".pdf" required />
+          <span class="file-name" id="file-name"></span>
+        </div>
+        <button type="submit" id="submit" class="btn btn-primary">Verify</button>
+      </form>
+    </div>
+
+    <div id="loading" class="status">Verifying…</div>
+    <div id="error" class="status error"></div>
+
+    <div class="results-panel" id="results">
+      <h2>Verification report</h2>
+      <div id="verdict-banner" class="verdict-banner">
+        <div>
+          <div class="verdict-label">Verdict</div>
+          <div id="verdict-value" class="verdict-value"></div>
+        </div>
+        <div>
+          <div class="verdict-label">Confidence</div>
+          <div id="confidence-value" class="confidence-value"></div>
+        </div>
+      </div>
+      <div class="section">
+        <div class="section-title">Preview (first page)</div>
+        <div id="preview"></div>
+      </div>
+      <div id="findings" class="findings-list"></div>
+      <div class="section">
+        <div class="section-title">Document metadata</div>
+        <div id="meta"></div>
+      </div>
+      <div class="section">
+        <div class="section-title">Extracted content</div>
+        <div id="extracted" class="extracted-block"></div>
+        <label class="raw-text-toggle" id="raw-toggle" style="display:none;">
+          <input type="checkbox" id="raw-checkbox" />
+          <span>Show raw extracted text</span>
+        </label>
+        <div class="raw-actions" id="raw-actions">
+          <button type="button" class="link-button" id="raw-expand">Open expanded view</button>
+        </div>
+        <div id="raw-text" class="raw-text-block"></div>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <a href="/docs">API documentation</a>
+    </footer>
+  </div>
+
+  <div class="modal" id="raw-modal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Raw extracted text">
+      <div class="modal-header">
+        <p class="modal-title">Raw extracted text</p>
+        <button type="button" class="modal-close" id="raw-modal-close">Close</button>
+      </div>
+      <div class="modal-body">
+        <pre id="raw-text-full" class="raw-text-full"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const zone = document.getElementById('zone');
+    const form = document.getElementById('form');
+    const fileInput = document.getElementById('file');
+    const fileNameEl = document.getElementById('file-name');
+    const submitBtn = document.getElementById('submit');
+    const loading = document.getElementById('loading');
+    const errorEl = document.getElementById('error');
+    const results = document.getElementById('results');
+    const verdictBanner = document.getElementById('verdict-banner');
+    const verdictValue = document.getElementById('verdict-value');
+    const confidenceValue = document.getElementById('confidence-value');
+    const findingsEl = document.getElementById('findings');
+    const metaEl = document.getElementById('meta');
+    const previewEl = document.getElementById('preview');
+    const extractedEl = document.getElementById('extracted');
+    const rawToggle = document.getElementById('raw-toggle');
+    const rawCheckbox = document.getElementById('raw-checkbox');
+    const rawTextEl = document.getElementById('raw-text');
+    const rawActions = document.getElementById('raw-actions');
+    const rawExpand = document.getElementById('raw-expand');
+    const rawModal = document.getElementById('raw-modal');
+    const rawModalClose = document.getElementById('raw-modal-close');
+    const rawTextFull = document.getElementById('raw-text-full');
+
+    function openRawModal(text) {
+      rawTextFull.textContent = text || '';
+      rawModal.classList.add('visible');
+      rawModal.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeRawModal() {
+      rawModal.classList.remove('visible');
+      rawModal.setAttribute('aria-hidden', 'true');
+    }
+
+    rawModalClose.addEventListener('click', closeRawModal);
+    rawModal.addEventListener('click', function (e) {
+      if (e.target === rawModal) closeRawModal();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeRawModal();
+    });
+
+    fileInput.addEventListener('change', function () {
+      fileNameEl.textContent = this.files?.length ? this.files[0].name : '';
+    });
+
+    zone.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      zone.classList.add('dragover');
+    });
+    zone.addEventListener('dragleave', function () {
+      zone.classList.remove('dragover');
+    });
+    zone.addEventListener('drop', function (e) {
+      e.preventDefault();
+      zone.classList.remove('dragover');
+      const f = e.dataTransfer?.files?.[0];
+      if (f && f.type === 'application/pdf') {
+        fileInput.files = e.dataTransfer.files;
+        fileNameEl.textContent = f.name;
+      }
+    });
+
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      if (!fileInput.files?.length) return;
+
+      loading.classList.add('visible');
+      loading.textContent = 'Verifying…';
+      errorEl.classList.remove('visible');
+      errorEl.textContent = '';
+      results.classList.remove('visible');
+      submitBtn.disabled = true;
+
+      const fd = new FormData();
+      fd.append('file', fileInput.files[0]);
+
+      try {
+        const r = await fetch('/verify', { method: 'POST', body: fd });
+        if (!r.ok) {
+          const t = await r.text();
+          throw new Error(t || r.statusText);
+        }
+        const report = await r.json();
+        renderReport(report);
+        results.classList.add('visible');
+        loading.classList.remove('visible');
+      } catch (err) {
+        loading.classList.remove('visible');
+        errorEl.textContent = err.message || 'Verification failed';
+        errorEl.classList.add('visible');
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    function severityClass(s) {
+      if (s === 'success') return 'success';
+      if (s === 'warning') return 'warning';
+      if (s === 'error') return 'error';
+      return 'info';
+    }
+
+    function escapeHtml(s) {
+      const div = document.createElement('div');
+      div.textContent = s;
+      return div.innerHTML;
+    }
+
+    function verdictLabel(v) {
+      if (v === 'genuine') return 'Genuine';
+      if (v === 'review') return 'Review';
+      if (v === 'suspicious') return 'Suspicious';
+      if (v === 'invalid') return 'Invalid';
+      return v;
+    }
+
+    function renderReport(report) {
+      verdictBanner.className = 'verdict-banner ' + (report.verdict || 'review');
+      verdictValue.textContent = verdictLabel(report.verdict || 'review');
+      confidenceValue.textContent = (report.confidence != null ? Number(report.confidence).toFixed(1) : '0') + '%';
+
+      findingsEl.innerHTML = '';
+      report.all_findings.forEach(function (f) {
+        const div = document.createElement('div');
+        div.className = 'finding ' + severityClass(f.severity);
+        div.innerHTML = '<span class="message">' + escapeHtml(f.message) + '</span>' +
+          (f.detail ? '<div class="detail">' + escapeHtml(f.detail) + '</div>' : '');
+        findingsEl.appendChild(div);
+      });
+
+      if (report.pdf_metadata) {
+        const m = report.pdf_metadata;
+        metaEl.innerHTML = '<table class="meta-table">' +
+          '<tr><th>Pages</th><td>' + m.page_count + '</td></tr>' +
+          (m.producer ? '<tr><th>Producer</th><td>' + escapeHtml(m.producer) + '</td></tr>' : '') +
+          (m.creator ? '<tr><th>Creator</th><td>' + escapeHtml(m.creator) + '</td></tr>' : '') +
+          '<tr><th>Creation date present</th><td>' + (m.has_creation_date ? 'Yes' : 'No') + '</td></tr>' +
+          '<tr><th>Creation equals modification</th><td>' + (m.creation_equals_modification ? 'Yes' : 'No') + '</td></tr>' +
+          '</table>';
+      } else {
+        metaEl.innerHTML = '<p style="margin:0;color:var(--text-muted);">No metadata available.</p>';
+      }
+
+      // Preview image
+      previewEl.innerHTML = '';
+      var previewSrc = (report.preview_image_b64) || (report.image_forensics && report.image_forensics.preview_image_b64);
+      if (previewSrc) {
+        const img = document.createElement('img');
+        img.className = 'preview-image';
+        img.src = previewSrc;
+        img.alt = 'First page preview';
+        previewEl.appendChild(img);
+      } else {
+        previewEl.innerHTML = '<p style="margin:0;color:var(--text-muted);">No preview available for this document.</p>';
+      }
+
+      if (report.nlp && report.nlp.extracted) {
+        const ex = report.nlp.extracted;
+        var html = '<p class="confidence">Confidence: ' + (report.nlp.confidence * 100).toFixed(0) + '%</p>';
+        if (ex.degrees && ex.degrees.length) {
+          html += '<p><strong>Degrees</strong></p><ul><li>' + ex.degrees.map(escapeHtml).join('</li><li>') + '</li></ul>';
+        }
+        if (ex.dates && ex.dates.length) {
+          html += '<p><strong>Dates</strong></p><ul><li>' + ex.dates.map(escapeHtml).join('</li><li>') + '</li></ul>';
+        }
+        if (ex.institutions && ex.institutions.length) {
+          html += '<p><strong>Institutions</strong></p><ul><li>' + ex.institutions.map(escapeHtml).join('</li><li>') + '</li></ul>';
+        }
+        extractedEl.innerHTML = html || '<p style="margin:0;color:var(--text-muted);">No structured content extracted.</p>';
+      } else {
+        extractedEl.innerHTML = '<p style="margin:0;color:var(--text-muted);">No extracted content for this document.</p>';
+      }
+
+      // Raw text view
+      rawCheckbox.checked = false;
+      if (report.nlp && report.nlp.raw_text && report.nlp.raw_text.trim().length > 0) {
+        rawToggle.style.display = 'inline-flex';
+        rawTextEl.textContent = report.nlp.raw_text;
+        rawActions.style.display = 'inline-flex';
+      } else {
+        rawToggle.style.display = 'none';
+        rawTextEl.textContent = '';
+        rawTextEl.style.display = 'none';
+        rawActions.style.display = 'none';
+      }
+
+      rawCheckbox.onchange = function () {
+        rawTextEl.style.display = rawCheckbox.checked ? 'block' : 'none';
+      };
+
+      rawExpand.onclick = function () {
+        openRawModal(report.nlp && report.nlp.raw_text ? report.nlp.raw_text : '');
+      };
+    }
+  </script>
+</body>
+</html>
