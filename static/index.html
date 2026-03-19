@@ -286,6 +286,26 @@
       object-fit: contain;
     }
 
+    .preview-canvas {
+      display: none;
+      width: 100%;
+      max-height: 320px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: #f8f9fa;
+      object-fit: contain;
+    }
+
+    .preview-clickable {
+      cursor: zoom-in;
+    }
+
+    .preview-caption {
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
     .extracted-block {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -499,7 +519,10 @@
       </div>
       <div class="section">
         <div class="section-title">Preview (first page)</div>
-        <div id="preview"></div>
+        <div id="preview">
+          <canvas id="preview-canvas" class="preview-canvas"></canvas>
+          <div id="preview-caption" class="preview-caption">Select a PDF to preview page 1.</div>
+        </div>
       </div>
       <div id="findings" class="findings-list"></div>
       <div class="section">
@@ -537,6 +560,7 @@
     </div>
   </div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>
     const zone = document.getElementById('zone');
     const form = document.getElementById('form');
@@ -552,6 +576,8 @@
     const findingsEl = document.getElementById('findings');
     const metaEl = document.getElementById('meta');
     const previewEl = document.getElementById('preview');
+    const previewCanvas = document.getElementById('preview-canvas');
+    const previewCaption = document.getElementById('preview-caption');
     const extractedEl = document.getElementById('extracted');
     const rawToggle = document.getElementById('raw-toggle');
     const rawCheckbox = document.getElementById('raw-checkbox');
@@ -561,6 +587,56 @@
     const rawModal = document.getElementById('raw-modal');
     const rawModalClose = document.getElementById('raw-modal-close');
     const rawTextFull = document.getElementById('raw-text-full');
+    let hasLocalPdfPreview = false;
+    let currentSelectedFile = null;
+
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    function showPreviewMessage(message) {
+      previewCanvas.style.display = 'none';
+      previewCaption.textContent = message;
+      hasLocalPdfPreview = false;
+    }
+
+    async function renderPdfPreviewFromFile(file) {
+      if (!file) {
+        showPreviewMessage('Select a PDF to preview page 1.');
+        return;
+      }
+      if (!window.pdfjsLib) {
+        showPreviewMessage('Preview engine failed to load.');
+        return;
+      }
+      try {
+        const bytes = await file.arrayBuffer();
+        const loadingTask = pdfjsLib.getDocument({ data: bytes });
+        const pdf = await loadingTask.promise;
+        const page = await pdf.getPage(1);
+
+        const baseViewport = page.getViewport({ scale: 1 });
+        const maxWidth = 620;
+        const scale = Math.min(1.8, Math.max(1.0, maxWidth / baseViewport.width));
+        const viewport = page.getViewport({ scale });
+
+        const dpr = window.devicePixelRatio || 1;
+        previewCanvas.width = Math.floor(viewport.width * dpr);
+        previewCanvas.height = Math.floor(viewport.height * dpr);
+        previewCanvas.style.width = Math.floor(viewport.width) + 'px';
+        previewCanvas.style.height = Math.floor(viewport.height) + 'px';
+        previewCanvas.style.display = 'block';
+
+        const ctx = previewCanvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+
+        previewCaption.textContent = `Showing page 1 of ${pdf.numPages}.`;
+        hasLocalPdfPreview = true;
+      } catch (e) {
+        showPreviewMessage('Unable to render preview for this PDF.');
+      }
+    }
 
     function openRawModal(text) {
       rawTextFull.textContent = text || '';
@@ -583,6 +659,13 @@
 
     fileInput.addEventListener('change', function () {
       fileNameEl.textContent = this.files?.length ? this.files[0].name : '';
+      if (this.files?.length) {
+        currentSelectedFile = this.files[0];
+        renderPdfPreviewFromFile(this.files[0]);
+      } else {
+        currentSelectedFile = null;
+        showPreviewMessage('Select a PDF to preview page 1.');
+      }
     });
 
     zone.addEventListener('dragover', function (e) {
@@ -599,12 +682,28 @@
       if (f && f.type === 'application/pdf') {
         fileInput.files = e.dataTransfer.files;
         fileNameEl.textContent = f.name;
+        currentSelectedFile = f;
+        renderPdfPreviewFromFile(f);
+      }
+    });
+
+    // Click preview to open the uploaded PDF in a full browser tab.
+    previewEl.addEventListener('click', function () {
+      if (!currentSelectedFile) return;
+      try {
+        const objectUrl = URL.createObjectURL(currentSelectedFile);
+        window.open(objectUrl, '_blank', 'noopener,noreferrer');
+        // Revoke later to avoid breaking the newly opened tab immediately.
+        setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 60000);
+      } catch (e) {
+        // no-op
       }
     });
 
     form.addEventListener('submit', async function (e) {
       e.preventDefault();
       if (!fileInput.files?.length) return;
+      await renderPdfPreviewFromFile(fileInput.files[0]);
 
       loading.classList.add('visible');
       loading.textContent = 'Verifying…';
@@ -683,17 +782,19 @@
         metaEl.innerHTML = '<p style="margin:0;color:var(--text-muted);">No metadata available.</p>';
       }
 
-      // Preview image
-      previewEl.innerHTML = '';
-      var previewSrc = (report.preview_image_b64) || (report.image_forensics && report.image_forensics.preview_image_b64);
-      if (previewSrc) {
-        const img = document.createElement('img');
-        img.className = 'preview-image';
-        img.src = previewSrc;
-        img.alt = 'First page preview';
-        previewEl.appendChild(img);
+      // Fallback preview from API only if local pdf.js preview isn't available.
+      if (!hasLocalPdfPreview) {
+        const previewSrc = (report.preview_image_b64) || (report.image_forensics && report.image_forensics.preview_image_b64);
+        if (previewSrc) {
+          previewCanvas.style.display = 'none';
+          previewCaption.innerHTML = '<img class="preview-image" src="' + previewSrc + '" alt="First page preview" />';
+          previewEl.classList.add('preview-clickable');
+        } else {
+          showPreviewMessage('No preview available for this document.');
+          previewEl.classList.remove('preview-clickable');
+        }
       } else {
-        previewEl.innerHTML = '<p style="margin:0;color:var(--text-muted);">No preview available for this document.</p>';
+        previewEl.classList.add('preview-clickable');
       }
 
       if (report.nlp && report.nlp.extracted) {
